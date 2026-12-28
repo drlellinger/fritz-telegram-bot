@@ -1,0 +1,12 @@
+{% extends "basis.html" %}{% import "makros.html" as m with context %}
+{% block titel %}Passwort ändern{% endblock %}
+{% block inhalt %}
+<div class="karte eng">
+  <h1>Passwort ändern</h1>
+  <form method="post">{{ m.csrf(csrf_token()) }}
+    <label>Bisheriges Passwort<input type="password" name="alt" autocomplete="current-password" required></label>
+    {{ m.passwortfelder(min_passwort) }}
+    <button type="submit">Ändern</button>
+  </form>
+</div>
+{% endblock %}

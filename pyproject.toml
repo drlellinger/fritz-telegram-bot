@@ -1,0 +1,41 @@
+[tool.ruff]
+target-version = "py313"
+line-length = 120
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",  # Grundregeln
+    "I",            # Importreihenfolge
+    "N",            # Namensregeln
+    "UP",           # veraltete Schreibweisen
+    "B", "A", "BLE", "PIE", "RET", "ARG", "PLE", "PLW",  # Fehlerquellen
+    "C4", "SIM", "PERF", "FURB",                         # Vereinfachungen
+    "C90", "PLR",   # Komplexität
+    "S",            # Sicherheit
+    "ERA", "T20",   # auskommentierter Code, vergessene Ausgaben
+    "RUF",
+]
+ignore = [
+    "N818",  # Ausnahmen heißen hier deutsch "…Fehler" statt "…Error"
+]
+allowed-confusables = ["–"]  # Halbgeviertstrich in deutschen Texten
+
+[tool.ruff.lint.per-file-ignores]
+"fritzbot/__main__.py" = ["T20"]  # Kommandozeile
+"fritzbot/vorschau.py" = ["T20"]
+"tests/*" = ["ARG", "PLR2004", "S"]  # feste Vergleichswerte und Beispielpasswörter
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.vulture]
+# Ohne tests/: So fällt auch auf, was nur noch Tests benutzen.
+paths = ["fritzbot"]
+min_confidence = 60
+# Von Flask, HTMLParser, sqlite3 und der Sitzung aufgerufen bzw. gelesen.
+ignore_decorators = ["@seiten.*"]
+ignore_names = ["handle_starttag", "handle_endtag", "row_factory", "permanent"]
+
+[tool.djlint]
+profile = "jinja"
+ignore = "H020"  # leere <output>-Elemente füllt app.js

@@ -1,0 +1,27 @@
+{% extends "basis.html" %}{% import "makros.html" as m with context %}
+{% block inhalt %}
+<div class="kopf"><h1>Empfänger</h1>
+  <a class="knopf" href="{{ url_for('empfaenger.bearbeiten') }}">Empfänger hinzufügen</a></div>
+{% if not karten %}
+<div class="karte">
+  <h2>Noch kein Empfänger eingerichtet</h2>
+  <p>Ein Empfänger verbindet ein Postfach mit einem Telegram-Bot. Du brauchst:</p>
+  <ol>
+    <li>die IMAP-Zugangsdaten des Postfachs, an das deine Router ihre Push-Mails senden</li>
+    <li>einen Telegram-Bot, den du in Telegram bei <b>@BotFather</b> mit <code>/newbot</code> anlegst</li>
+  </ol>
+</div>
+{% endif %}
+{% for k in karten %}
+<section class="karte">
+  <div class="titel"><h2><a href="{{ url_for('empfaenger.regeln', empfaenger_id=k.e.id) }}">{{ k.e.name }}</a></h2>{{ m.zustand(k.zustand) }}</div>
+  {% if k.zustand[1] %}<p class="hinweis fehler">{{ k.zustand[1] }}</p>{% endif %}
+  <dl>
+    <dt>Postfach</dt><dd>{{ k.e.imap_benutzer }}</dd>
+    <dt>Boxen</dt><dd>{% for b in k.boxen %}{{ b.anzeigename or b.name }}{{ ', ' if not loop.last }}{% else %}noch keine gesehen{% endfor %}</dd>
+    <dt>Letzte Mail</dt><dd>{% for x in k.mails %}{{ x.betreff or 'Noch nicht gelesen' }} <span class="leise">{{ x.zeit|zeit }}</span>{% else %}noch keine{% endfor %}</dd>
+    {% if k.wartend %}<dt>Wartend</dt><dd><a href="{{ url_for('empfaenger.mails', empfaenger_id=k.e.id) }}">{{ k.wartend }}</a></dd>{% endif %}
+  </dl>
+</section>
+{% endfor %}
+{% endblock %}

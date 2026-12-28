@@ -1,0 +1,30 @@
+{% import "makros.html" as m with context %}<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titel %}Übersicht{% endblock %} · Fritz-Telegram-Bot</title>
+<meta name="theme-color" content="#f9e000">
+<link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" sizes="16x16 32x32 48x48 64x64">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='stil.css') }}">
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+<header>
+  <a class="marke" href="{{ url_for('empfaenger.uebersicht') }}"><img src="{{ url_for('static', filename='apple-touch-icon.png') }}" alt="" width="32" height="32">Fritz-Telegram-Bot</a>
+  {% if angemeldet %}
+  <nav>
+    <a href="{{ url_for('konto.passwort') }}">Passwort</a>
+    <form method="post" action="{{ url_for('konto.logout') }}">{{ m.csrf(csrf_token()) }}<button type="submit" class="link">Abmelden</button></form>
+  </nav>
+  {% endif %}
+</header>
+<main>
+  {% for art, text in get_flashed_messages(with_categories=true) %}
+  <p class="hinweis {{ art }}" role="status">{{ text }}</p>
+  {% endfor %}
+  {% block inhalt %}{% endblock %}
+</main>
+</body>
+</html>

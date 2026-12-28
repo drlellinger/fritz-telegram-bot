@@ -1,0 +1,53 @@
+{% extends "basis.html" %}{% import "makros.html" as m with context %}
+{% block titel %}{{ alt.name if alt else 'Neuer Empfänger' }}{% endblock %}
+{% block inhalt %}
+{% if alt %}{{ m.empfaengerkopf(alt, zustand, 'empfaenger.bearbeiten') }}{% else %}<h1>Neuer Empfänger</h1>{% endif %}
+<form method="post" id="empfaenger">
+  {{ m.csrf(csrf_token()) }}
+  <input type="hidden" name="id" value="{{ alt.id if alt else 0 }}">
+  <section class="karte">
+    <label>Name<input name="name" value="{{ e.name if e }}" maxlength="60" placeholder="z. B. Familie" required></label>
+    <label class="haken"><input type="checkbox" name="aktiv" {% if not e or e.aktiv %}checked{% endif %}> Aktiv: Postfach überwachen und melden</label>
+  </section>
+
+  <section class="karte">
+    <h2>Postfach</h2>
+    <div class="raster">
+      <label>IMAP-Server<input name="imap_host" value="{{ e.imap_host if e }}" placeholder="imap.example.com" autocapitalize="off" spellcheck="false" required></label>
+      <label>Port<input name="imap_port" type="number" min="1" max="65535" value="{{ e.imap_port if e else 993 }}" required></label>
+      <label>Verschlüsselung<select name="sicherheit">
+        <option value="tls">SSL/TLS (üblich, Port 993)</option>
+        <option value="starttls" {% if e and e.imap_starttls %}selected{% endif %}>STARTTLS (Port 143)</option></select></label>
+      <label>Benutzername<input name="imap_benutzer" value="{{ e.imap_benutzer if e }}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+      <label>Passwort<input name="imap_passwort" type="password" autocomplete="new-password" {% if alt %}placeholder="unverändert"{% else %}required{% endif %}>
+        <small>Manche Anbieter verlangen ein eigenes App-Passwort.</small></label>
+    </div>
+    <details {% if e and (e.papierkorb_ordner or e.erlaubte_absender) %}open{% endif %}>
+    <summary>Weitere Einstellungen</summary>
+    <label>Papierkorb-Ordner<input name="papierkorb_ordner" value="{{ e.papierkorb_ordner if e }}" placeholder="automatisch erkennen"></label>
+    <label>Erlaubte Absender<input name="erlaubte_absender" value="{{ e.erlaubte_absender if e }}" placeholder="alle" autocapitalize="off" spellcheck="false">
+      <small>Mailadressen deiner Router, durch Komma getrennt. Schützt vor Mails, die nur vorgeben, von einem Router zu kommen.</small></label>
+    </details>
+    <button type="button" class="zweit" data-pruefen="{{ url_for('pruefung.postfach') }}">Postfach testen</button>
+    <output></output>
+  </section>
+
+  <section class="karte">
+    <h2>Telegram</h2>
+    <label>Bot-Token<input name="telegram_token" type="password" autocomplete="new-password" {% if alt %}placeholder="unverändert"{% else %}required{% endif %}>
+      <small>Bekommst du in Telegram von @BotFather mit dem Befehl /newbot.</small></label>
+    <label>Chat-ID<input name="telegram_chat_id" value="{{ e.telegram_chat_id if e }}" autocomplete="off" required>
+      <small>Schreib deinem Bot zuerst eine Nachricht, dann findet „Chat suchen“ die ID. Für eine Gruppe den Bot dort hinzufügen.</small></label>
+    <button type="button" class="zweit" data-pruefen="{{ url_for('pruefung.chats') }}">Chat suchen</button>
+    <button type="button" class="zweit" data-pruefen="{{ url_for('pruefung.telegram') }}">Testnachricht senden</button>
+    <output></output>
+  </section>
+  <button type="submit" id="sichern">Speichern</button>
+  <a class="knopf zweit" href="{{ url_for('empfaenger.regeln', empfaenger_id=alt.id) if alt else url_for('empfaenger.uebersicht') }}">Abbrechen</a>
+</form>
+{% if alt %}
+<form method="post" action="{{ url_for('empfaenger.loeschen', empfaenger_id=alt.id) }}" class="gefahr" data-frage="„{{ alt.name }}“ mit allen Regeln und dem Verlauf löschen?">
+  {{ m.csrf(csrf_token()) }}<button type="submit" class="rot">Empfänger löschen</button>
+</form>
+{% endif %}
+{% endblock %}

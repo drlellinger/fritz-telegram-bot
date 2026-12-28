@@ -1,0 +1,5 @@
+-r requirements.txt
+djlint==1.54.22
+pymap==0.36.7
+ruff==0.17.8
+vulture==2.16

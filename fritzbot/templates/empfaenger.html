@@ -1,0 +1,86 @@
+{% extends "basis.html" %}{% import "makros.html" as m with context %}
+{% block titel %}{{ e.name }}{% endblock %}
+{% block inhalt %}
+{{ m.empfaengerkopf(e, zustand, 'empfaenger.regeln') }}
+<section class="karte">
+  {% if boxen %}
+  <nav class="wahlleiste" aria-label="Regeln gelten für">
+    <span class="leise">Gilt für</span>
+    <a href="{{ url_for('empfaenger.regeln', empfaenger_id=e.id) }}" {% if not box %}aria-current="true"{% endif %}>Alle Boxen</a>
+    {% for b in boxen %}
+    <a href="{{ url_for('empfaenger.regeln', empfaenger_id=e.id, box=b.id) }}" {% if box and box.id == b.id %}aria-current="true"{% endif %}><span class="symbol {{ b.hersteller }}" role="img" aria-label="{{ 'Speedport' if b.hersteller == 'speedport' else 'Fritzbox' }}"></span>{{ b.anzeigename or b.name }}</a>
+    {% endfor %}
+  </nav>
+  {% else %}<p class="leise">Sobald eine Fritzbox oder ein Speedport die erste Mail schickt, erscheint das Gerät hier und kann eigene Regeln bekommen.</p>{% endif %}
+  <form method="post" action="{{ url_for('empfaenger.regeln_speichern', empfaenger_id=e.id) }}">
+    {{ m.csrf(csrf_token()) }}
+    {% if box %}
+    <input type="hidden" name="box" value="{{ box.id }}">
+    <label>Anzeigename in Telegram
+      <input name="anzeigename" maxlength="60" value="{{ box.anzeigename }}" placeholder="{{ box.name }}">
+      <small>{% if box.modell %}FRITZ!Box {{ box.modell }} · {% endif %}{{ box.absender }}</small></label>
+    {% endif %}
+    <table class="regeln{{ ' je-box' if box }}">
+      <thead><tr><th class="wahl"><input type="checkbox" id="alle-waehlen" aria-label="Alle auswählen" hidden></th><th>Nachricht</th><th>Telegram</th><th>Mail danach</th></tr></thead>
+      <tbody>
+      {% for z in zeilen %}
+      {% set meldung = z.eigen.meldung if box else z.basis.meldung %}
+      {% set papierkorb = z.eigen.papierkorb if box else z.basis.papierkorb %}
+      <tr>
+        <td class="wahl"><input type="checkbox" data-typ="{{ z.typ }}" aria-label="{{ titel_je_typ[z.typ] }} auswählen" hidden></td>
+        <td>{{ titel_je_typ[z.typ] }}</td>
+        <td><select name="meldung-{{ z.typ }}" aria-label="Telegram: {{ titel_je_typ[z.typ] }}">
+          {% if box %}<option value="">wie alle ({{ z.basis.meldung }})</option>{% endif %}
+          {% for w in meldungen %}<option value="{{ w }}" {% if meldung == w %}selected{% endif %}>{{ w }}</option>{% endfor %}
+        </select></td>
+        <td><select name="papierkorb-{{ z.typ }}" aria-label="Mail danach: {{ titel_je_typ[z.typ] }}">
+          {% if box %}<option value="">wie alle ({{ 'Papierkorb' if z.basis.papierkorb else 'Posteingang' }})</option>{% endif %}
+          <option value="ja" {% if papierkorb == 1 %}selected{% endif %}>in den Papierkorb</option>
+          <option value="nein" {% if papierkorb == 0 %}selected{% endif %}>im Posteingang lassen</option>
+        </select></td>
+      </tr>
+      {% if z.typ == 'bericht' %}
+      {% set inhalt = z.eigen.bericht if box else z.basis.bericht %}
+      <tr class="unterzeile">
+        <td class="wahl"></td>
+        <td><label for="bericht">Umfang des Berichts</label></td>
+        <td colspan="2"><select name="bericht" id="bericht">
+          {% if box %}<option value="">wie alle ({{ berichte[z.basis.bericht] }})</option>{% endif %}
+          {% for wert, text in berichte.items() %}<option value="{{ wert }}" {% if inhalt == wert %}selected{% endif %}>{{ text }}</option>{% endfor %}
+        </select></td>
+      </tr>
+      {% set protokoll = z.eigen.protokoll if box else z.basis.protokoll %}
+      <tr class="unterzeile">
+        <td class="wahl"></td>
+        <td><label for="protokoll">Ereignisprotokoll</label></td>
+        <td colspan="2"><select name="protokoll" id="protokoll">
+          {% if box %}<option value="">wie alle ({{ 'als Textdatei' if z.basis.protokoll else 'nur Anzahl' }})</option>{% endif %}
+          <option value="nein" {% if protokoll == 0 %}selected{% endif %}>nur Anzahl</option>
+          <option value="ja" {% if protokoll == 1 %}selected{% endif %}>als Textdatei anhängen</option>
+        </select></td>
+      </tr>
+      {% endif %}
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="leiste">
+    <fieldset class="auswahl" id="auswahl" hidden>
+      <legend id="auswahl-text">Ausgewählte ändern</legend>
+      <label>Telegram<select id="alle-meldung">
+        <option value="-">nicht ändern</option>
+        {% if box %}<option value="">wie alle</option>{% endif %}
+        {% for w in meldungen %}<option value="{{ w }}">{{ w }}</option>{% endfor %}
+      </select></label>
+      <label>Mail danach<select id="alle-papierkorb">
+        <option value="-">nicht ändern</option>
+        {% if box %}<option value="">wie alle</option>{% endif %}
+        <option value="ja">in den Papierkorb</option>
+        <option value="nein">im Posteingang lassen</option>
+      </select></label>
+      <button type="button" id="anwenden" disabled>Anwenden und speichern</button>
+    </fieldset>
+      <button type="submit" id="speichern">Regeln speichern</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% macro csrf(token) %}<input type="hidden" name="csrf" value="{{ token }}">{% endmacro %}
+
+{% macro zustand(z) %}<span class="zustand {{ z[0] }}">{{ z[0] }}</span>{% endmacro %}
+
+{% macro empfaengerkopf(e, z, seite) %}
+<p class="pfad"><a href="{{ url_for('empfaenger.uebersicht') }}">Empfänger</a></p>
+<div class="titel"><h1>{{ e.name }}</h1>{{ zustand(z) }}</div>
+{% if z[1] %}<p class="hinweis fehler">{{ z[1] }}</p>{% endif %}
+<nav class="reiter" aria-label="Bereiche">
+  {% for ziel, text in (('empfaenger.regeln', 'Regeln'), ('empfaenger.mails', 'Letzte Mails'), ('empfaenger.bearbeiten', 'Zugangsdaten')) %}
+  <a href="{{ url_for(ziel, empfaenger_id=e.id) }}" {% if ziel == seite %}aria-current="page"{% endif %}>{{ text }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro mailtabelle(mails, titel_je_typ, status_text) %}
+<div class="rollen"><table class="mails">
+  <thead><tr><th>Zeit</th><th>Box</th><th>Betreff</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for m in mails %}
+  <tr>
+    <td class="schmal">{{ m.zeit|zeit }}</td>
+    <td class="schmal">{{ m.box or '–' }}</td>
+    <td>{{ m.betreff or 'Noch nicht gelesen' }}</td>
+    <td class="{{ 'leise' if m.status == 'erledigt' }}">{{ status_text[m.status] }}{% if m.fehler %}<br><small class="fehlertext">{{ m.fehler }}</small>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}
+
+{% macro passwortfelder(minimum) %}
+<label>Neues Passwort<input type="password" name="neu" minlength="{{ minimum }}" autocomplete="new-password" required>
+  <small>Mindestens {{ minimum }} Zeichen</small></label>
+<label>Passwort wiederholen<input type="password" name="wiederholung" autocomplete="new-password" required></label>
+{% endmacro %}

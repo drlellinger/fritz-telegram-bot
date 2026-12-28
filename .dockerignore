@@ -1,0 +1,5 @@
+*
+!fritzbot
+!requirements.txt
+**/__pycache__
+fritzbot/apple-touch-icon.*

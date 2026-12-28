@@ -1,0 +1,9 @@
+{% extends "basis.html" %}{% import "makros.html" as m with context %}
+{% block titel %}Einrichten{% endblock %}
+{% block inhalt %}
+<div class="karte eng">
+  <h1>Willkommen</h1>
+  <p>Lege ein Passwort fest, mit dem du dieses Webinterface schützt.</p>
+  <form method="post">{{ m.csrf(csrf_token()) }}{{ m.passwortfelder(min_passwort) }}<button type="submit">Passwort festlegen</button></form>
+</div>
+{% endblock %}

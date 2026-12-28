@@ -1,0 +1,15 @@
+{% extends "basis.html" %}{% import "makros.html" as m with context %}
+{% block titel %}Letzte Mails · {{ e.name }}{% endblock %}
+{% block inhalt %}
+{{ m.empfaengerkopf(e, zustand, 'empfaenger.mails') }}
+<section class="karte">
+  <div class="kopf">
+    <p>{% if wartend %}{{ wartend }} {{ 'Mail wartet' if wartend == 1 else 'Mails warten' }} noch. <a href="{{ url_for('empfaenger.mails', empfaenger_id=e.id) }}">Aktualisieren</a>{% else %}<span class="leise">Alles abgearbeitet</span>{% endif %}</p>
+    <form method="post" action="{{ url_for('empfaenger.nachholen', empfaenger_id=e.id) }}" data-frage="Alle Mails deiner Fritzboxen und Speedports im Posteingang jetzt nach den gespeicherten Regeln verarbeiten? Auch schon gemeldete Mails, die noch dort liegen, werden erneut gemeldet.">
+      {{ m.csrf(csrf_token()) }}<button type="submit" class="zweit" {% if zustand[0] != 'verbunden' %}disabled{% endif %}>Ganzen Posteingang verarbeiten</button>
+    </form>
+  </div>
+  {% if mails %}{{ m.mailtabelle(mails, titel_je_typ, status_text) }}
+  {% else %}<p class="leise">Noch keine. Gemeldet werden Mails, die ab der Einrichtung eintreffen.</p>{% endif %}
+</section>
+{% endblock %}
