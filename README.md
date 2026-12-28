@@ -1,120 +1,99 @@
+<div align="center">
+
+<img src="fritzbot/static/apple-touch-icon.png" alt="" width="128" height="128">
+
 # Fritz-Telegram-Bot
 
-Leitet die Push-Mails von FRITZ!Boxen, nebenbei auch von Telekom Speedports, als übersichtliche Nachrichten an Telegram weiter und räumt sie danach aus dem Posteingang.
+**Deine FRITZ!Box meldet sich jetzt in Telegram.**
 
-- Anrufe, Anrufbeantworter (als abspielbare Sprachnachricht), neue Geräte, Portfreigaben, Updates, Internet-Adresse, WLAN-Gastzugang und Berichte
-- beliebig viele Empfänger, jeder mit eigenem Postfach und eigenem Telegram-Bot
-- mehrere FRITZ!Boxen je Empfänger, mit eigenem Anzeigenamen
-- Regeln je Nachrichtentyp und Box: *an*, *stumm* oder *aus*, Mail in den Papierkorb oder im Posteingang lassen
-- Berichte wahlweise nur mit Gesamtzahlen oder mit vollständiger Anruf- und Geräteliste, das Ereignisprotokoll auf Wunsch als Textdatei
-- Einrichtung im Webinterface, auf Wunsch mit mehreren Benutzern
-- Export und Import der Einstellungen
+Anrufe, Sprachnachrichten, neue Geräte, Portfreigaben: alles Wichtige direkt aufs Handy.<br>
+Und dein Posteingang bleibt leer.
 
-Der Bot braucht keinen Zugriff auf die FRITZ!Box, sondern nur ausgehende Verbindungen zum Postfach (IMAP) und zu Telegram.
+[![CI](https://github.com/drlellinger/fritz-telegram-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/drlellinger/fritz-telegram-bot/actions/workflows/ci.yml)
 
-## Installation
+[Schnellstart](#in-wenigen-minuten-startklar) · [Bedienung](docs/bedienung.md) · [Sicherheit](docs/sicherheit.md)
 
-Voraussetzung ist Docker mit Compose, zum Beispiel auf einem Raspberry Pi ab Modell 3 (32 oder 64 Bit).
+</div>
+
+> [!IMPORTANT]
+> **Inoffizielles Projekt.** FRITZ!, FRITZ!Box und FRITZ!OS sind Marken der FRITZ! GmbH (vormals AVM). Alle Rechte daran liegen beim Hersteller. Dieses Projekt steht in keiner Verbindung zu ihm. [Mehr dazu](#marken-und-rechte)
+
+## Schluss mit überquellenden Push-Mails
+
+Deine FRITZ!Box weiß viel und erzählt es dir gern, leider per E-Mail. Der Fritz-Telegram-Bot macht daraus kurze, übersichtliche Nachrichten:
+
+<table>
+<tr>
+<td valign="top">
+🏠 <b>Wohnhaus</b> · 7590<br>📞 <b>Anruf</b><br><br><b>Max Muster</b> · <code>03023125014</code><br>🕑 28.12.2026 17:12 Uhr<br><br>#Wohnhaus
+</td>
+<td valign="top">
+🏠 <b>Wohnhaus</b> · 7590<br>🖥 <b>Neue Geräte im Heimnetz</b><br><br>Neu verbunden:<br>• <b>Tablet</b> (WLAN)<br><code>192.168.178.42</code> · <code>02:00:00:12:34:56</code><br><br>#Wohnhaus
+</td>
+<td valign="top">
+🏠 <b>Ferienhaus</b> · 7590<br>⚠️ <b>Neue Portfreigaben</b><br><br>Aus dem Internet erreichbar:<br>• TCP <code>443</code> → nas, Port 443<br><br>Bitte prüfen, ob das beabsichtigt war.<br><br>#Ferienhaus
+</td>
+</tr>
+</table>
+
+Sobald Telegram die Nachricht angenommen hat, räumt der Bot die Mail in den Papierkorb. Oder er lässt sie liegen, ganz wie du willst.
+
+## Das kann er
+
+- 📼 **Anrufbeantworter zum Antippen:** Aufnahmen kommen als abspielbare Sprachnachricht.
+- 🏠 **Mehrere Boxen, volle Übersicht:** Zuhause, Büro und Ferienhaus bekommen eigene Namen.
+- 🔕 **Nur, was dich interessiert:** Für jede Nachrichtenart und jede Box wählst du *an*, *stumm* oder *aus*.
+- 📈 **Berichte auf einen Blick:** kompakt mit Gesamtzahlen oder ausführlich mit Anruf- und Geräteliste.
+- 👨‍👩‍👧 **Für die ganze Familie:** Jeder Benutzer hat seinen eigenen Bereich, und jeder Empfänger sein eigenes Postfach und seinen eigenen Bot.
+- 🔐 **Zugangsdaten verschlüsselt:** Postfach-Passwörter und Bot-Tokens liegen nie im Klartext in der Datenbank.
+- 📦 **Umzug leicht gemacht:** Einstellungen verschlüsselt exportieren und woanders importieren.
+
+Und das Beste: **Der Bot braucht keinen Zugang zu deiner FRITZ!Box.** Er liest nur die Mails, die sie ohnehin verschickt, und läuft bei dir zu Hause.
+
+Du hast einen Speedport der Telekom? Auch dessen Mails [versteht der Bot](docs/bedienung.md#welche-mails-werden-angefasst).
+
+## Alles im Browser eingestellt
+
+<p align="center">
+  <img src="docs/bilder/uebersicht.png" alt="Übersicht mit zwei Empfängern, beide verbunden" width="49%">
+  <img src="docs/bilder/regeln.png" alt="Regeln je Nachrichtenart mit Auswahl für Telegram und Mail" width="49%">
+</p>
+
+## In wenigen Minuten startklar
+
+Du brauchst nur Docker mit Compose:
 
 ```sh
-cp .env.example .env
+git clone https://github.com/drlellinger/fritz-telegram-bot.git
+cd fritz-telegram-bot
+cp .env.example .env#
+# .env bearbeiten
 docker compose up -d --build
 ```
 
-Danach <http://localhost:8080> öffnen und ein Konto anlegen. Soll das Webinterface im ganzen Heimnetz erreichbar sein, in der `.env` `WEB_BIND=0.0.0.0` setzen und den Befehl erneut ausführen. Lege das Konto gleich nach dem ersten Start fest: Bis dahin kann das jeder tun, der die Seite erreicht.
+Dann <http://localhost:8080> öffnen, Konto anlegen und den ersten Empfänger hinzufügen. Die [Installationsanleitung](docs/installation.md) führt dich durch jeden Schritt.
 
-## Einrichtung
+## Dokumentation
 
-1. **FRITZ!Box:** Unter *System > Push Service* die gewünschten Benachrichtigungen an das Postfach senden lassen. Mehrere Boxen brauchen unterschiedliche Absendernamen, damit der Bot sie unterscheiden kann.
-2. **Telegram:** Bei [@BotFather](https://t.me/BotFather) mit `/newbot` einen Bot anlegen und ihm eine Nachricht schreiben.
-3. **Webinterface:** *Empfänger hinzufügen*, Zugangsdaten eintragen, beide Verbindungen testen und speichern.
-
-Gemeldet werden Mails, die ab dann eintreffen. Jede Box erscheint nach ihrer ersten Mail und kann eigene Regeln bekommen.
-
-Ältere Mails holst du auf der Seite des Empfängers mit *Ganzen Posteingang verarbeiten* nach. Das meldet alle Fritzbox-Mails, die noch im Posteingang liegen, auch schon gemeldete.
-
-## Mehrere Benutzer
-
-Das zuerst angelegte Konto ist Administrator und legt im Menü unter *Benutzer* weitere an. Jeder Benutzer verwaltet seine eigenen Empfänger und sieht die der anderen nicht, auch Administratoren sehen nur ihre eigenen. Wird ein Benutzer gelöscht, verschwinden auch seine Empfänger.
-
-Gib Konten nur an Personen, denen du vertraust: Beim Testen eines Postfachs baut der Bot eine Verbindung zu dem Server auf, den der Benutzer einträgt, auch im Heimnetz. Wer den Rechner verwaltet, kommt technisch immer an alle Zugangsdaten.
-
-Setzt ein Administrator im Webinterface ein fremdes Passwort neu, löscht der Bot die gespeicherten Zugangsdaten und den Verlauf dieses Benutzers und pausiert seine Empfänger. So kann sich niemand auf diesem Weg fremde Zugangsdaten verschaffen.
-
-**Umstieg von der Version mit nur einem Passwort:** Der Benutzername lautet `admin`, das Passwort bleibt gleich. Alle vorhandenen Empfänger gehören diesem Konto.
-
-## Export und Import
-
-Im Menü unter *Import und Export* speichert jeder Benutzer seine Empfänger mit Zugangsdaten, Boxen und Regeln in einer Datei. Der Bot fragt dabei das Passwort ab und verschlüsselt die Datei damit. **Zum Import ist genau dieses Passwort nötig**, auch wenn es inzwischen geändert wurde. Benutzerkonten und Verlauf sind nicht enthalten.
-
-Beim Import werden Empfänger mit demselben Postfach überschrieben, neue kommen hinzu, alle anderen bleiben unverändert. Beim Umzug auf ein anderes Gerät den alten Bot vorher beenden, sonst melden beide.
-
-## Welche Mails werden angefasst?
-
-Nur Mails mit der typischen Message-ID einer FRITZ!Box (`….mmailer…@fritz.box`). Alles andere bleibt unberührt und ungelesen. Diese Kennung lässt sich fälschen. Wer das ausschließen möchte, trägt unter *Erlaubte Absender* die Adressen seiner Boxen ein. Auch Absender sind fälschbar, solange der Mailanbieter sie nicht prüft.
-
-In den Papierkorb kommt eine Mail erst, wenn Telegram sie angenommen hat. Bei Fehlern versucht der Bot es erneut.
-
-**Speedports** (getestet mit Mails eines Smart 4R) verschicken keine eigene Kennung. Der Bot erkennt sie am Absendernamen, der mit „Speedport“ beginnt, und am festen Hinweistext der Mail. Unterstützt sind verpasste Anrufe, Anmeldungen, VPN-Sitzungen und Firmware-Meldungen.
-
-## Zugriff von außen
-
-Das Webinterface spricht nur HTTP. Außerhalb des Heimnetzes gehört ein Reverse Proxy mit HTTPS davor (z. B. Caddy, Traefik oder nginx), oder du nutzt ein VPN. Mit Proxy in der `.env` setzen:
-
-```sh
-WEB_BIND=127.0.0.1
-REVERSE_PROXY=ja
-```
-
-Der Proxy muss `X-Forwarded-For`, `X-Forwarded-Proto` und `X-Forwarded-Host` setzen. Caddy macht das von selbst:
-
-```
-bot.example.com {
-    reverse_proxy 127.0.0.1:8080
-}
-```
-
-Mit `REVERSE_PROXY=ja` darf der Port nicht auch direkt erreichbar sein, sonst lässt sich die Anmeldesperre umgehen.
-
-## Betrieb
-
-| Aufgabe | Befehl |
+| | |
 |---|---|
-| Protokoll ansehen | `docker compose logs -f` |
-| Aktualisieren | `git pull && docker compose up -d --build` |
-| Passwort vergessen | `docker compose exec fritzbot python -m fritzbot passwort-zuruecksetzen BENUTZER` |
+| [Installation und Betrieb](docs/installation.md) | Einrichten, Zugriff von außen, Aktualisieren, Umzug |
+| [Bedienung](docs/bedienung.md) | Regeln, Benutzer, Export und Import, erkannte Mails |
+| [Sicherheit](docs/sicherheit.md) | Was geschützt ist, Backups, Grenzen |
+| [Entwicklung](docs/entwicklung.md) | Tests, Code-Prüfungen, Images |
 
-## Sicherheit
+## Marken und Rechte
 
-- **Anmeldepasswörter** speichert der Bot nur als Hash (scrypt). Nach fünf Fehlversuchen ist die Anmeldung für fünf Minuten gesperrt.
-- **Postfach-Passwörter und Bot-Tokens** liegen verschlüsselt in der Datenbank (Volume `daten`). Der Schlüssel liegt getrennt davon im Volume `schluessel`. Das Webinterface zeigt sie nie an.
-- **Verlauf:** Betreffzeilen mit Namen und Rufnummern stehen unverschlüsselt in der Datenbank und werden nach 90 Tagen gelöscht.
+**FRITZ!, FRITZ!Box und FRITZ!OS sind Marken der FRITZ! GmbH, Berlin (vormals AVM).** Sämtliche Rechte an diesen Marken, Namen und Logos liegen ausschließlich beim Hersteller.
 
-Sichere beide Volumes, aber **an verschiedenen Orten**: Wer nur die Datenbank hat, kann die Zugangsdaten nicht lesen. Geht der Schlüssel verloren, startet der Bot nicht mehr. Dann `docker compose run --rm fritzbot python -m fritzbot zugangsdaten-verwerfen` ausführen und die Zugangsdaten neu eingeben.
+- Dieses Projekt ist **kein Produkt der FRITZ! GmbH**. Es wird von ihr weder hergestellt noch unterstützt, geprüft oder empfohlen.
+- Die Marken werden hier nur genannt, um zu beschreiben, mit welchen Geräten der Bot zusammenarbeitet. Ansprüche daran werden nicht erhoben.
+- Das Symbol dieses Projekts ist kein Logo der FRITZ! GmbH.
+- Die Lizenz dieses Projekts gilt nur für den Quellcode. **Sie räumt keinerlei Rechte an fremden Marken ein.**
+- Bei Fragen zum Bot wende dich bitte an [dieses Projekt](https://github.com/drlellinger/fritz-telegram-bot/issues), nicht an den Support des Herstellers.
 
-Der Bot muss sich ohne Zutun anmelden können und braucht dafür den Schlüssel. Gegen jemanden mit vollem Zugriff auf den laufenden Rechner oder dessen Speicherkarte hilft die Verschlüsselung deshalb nicht.
+Speedport ist eine Marke der Deutschen Telekom AG, Telegram eine Marke der Telegram FZ-LLC. Auch zu diesen Unternehmen besteht keine Verbindung.
 
-## Entwicklung
+## Transparenzhinweise
 
-```sh
-python3 -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt
-.venv/bin/python -m unittest
-.venv/bin/ruff check && .venv/bin/ruff format --check   # Fehlerquellen, Komplexität, Sicherheit, Stil
-.venv/bin/vulture                                       # toter Code
-.venv/bin/djlint fritzbot/templates --lint              # HTML-Vorlagen
-.venv/bin/python -m fritzbot.vorschau mail.eml   # zeigt die Telegram-Nachricht zu einer Mail
-```
-
-Ein fertiges Image prüfst du so. Das Skript startet einen eigenen Container und entfernt ihn danach wieder:
-
-```sh
-docker build --platform linux/arm64 -t fritzbot-test .
-tests/docker.sh fritzbot-test linux/arm64
-```
-
-Dieselben Prüfungen laufen bei jedem Push auf `main` und jedem Pull Request über GitHub Actions ([ci.yml](.github/workflows/ci.yml)), das Image dabei für `linux/amd64`, `linux/arm64` und `linux/arm/v7`.
-
----
-
-Kein Produkt von AVM/FRITZ! oder der Deutschen Telekom. FRITZ!Box und Speedport sind Marken der jeweiligen Inhaber.
+Diese Software wurde mithilfe künstlicher Intelligenz entwickelt.
