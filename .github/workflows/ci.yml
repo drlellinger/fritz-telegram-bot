@@ -50,18 +50,35 @@ jobs:
       - run: python -W error::ResourceWarning -m unittest -v
 
   docker:
+    name: docker (${{ matrix.platform }})
     needs: [mess-detector, tests]
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
+      fail-fast: false  # Jede Plattform soll ihr eigenes Ergebnis zeigen.
       matrix:
-        platform: [linux/amd64, linux/arm64, linux/arm/v7]
+        include:
+          - platform: linux/amd64  # PC, NAS, Server
+            runner: ubuntu-latest
+          - platform: linux/arm64  # Raspberry Pi mit 64-Bit-System
+            runner: ubuntu-24.04-arm
+          - platform: linux/arm/v7  # Raspberry Pi mit 32-Bit-System, emuliert
+            runner: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-qemu-action@v4
+        if: matrix.platform == 'linux/arm/v7'
+        with:
+          platforms: arm
       - uses: docker/setup-buildx-action@v4
-      - uses: docker/build-push-action@v7
+      - name: Image bauen
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: ${{ matrix.platform }}
-          push: false
+          load: true  # für den Test lokal bereitstellen, nichts wird veröffentlicht
+          tags: fritz-telegram-bot:test
+          cache-from: type=gha,scope=${{ matrix.platform }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.platform }}
+      - name: Container starten und prüfen
+        run: tests/docker.sh fritz-telegram-bot:test ${{ matrix.platform }}
