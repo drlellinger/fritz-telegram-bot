@@ -1,0 +1,13 @@
+{% extends "basis.html" %}{% import "makros.html" as m with context %}
+{% block titel %}Neues Passwort{% endblock %}
+{% block inhalt %}
+<div class="karte eng">
+  <h1>Neues Passwort für {{ b.name }}</h1>
+  <p>Zum Schutz des Benutzers löscht das seine gespeicherten Postfach-Passwörter, Bot-Tokens und den Verlauf. Seine Empfänger pausieren, bis er die Zugangsdaten neu eingibt. Die Regeln bleiben erhalten.</p>
+  <form method="post">{{ m.csrf(csrf_token()) }}
+    {{ m.passwortfelder(min_passwort) }}
+    <button type="submit">Speichern</button>
+    <a class="knopf zweit" href="{{ url_for('benutzer.liste') }}">Abbrechen</a>
+  </form>
+</div>
+{% endblock %}

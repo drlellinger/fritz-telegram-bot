@@ -1,0 +1,24 @@
+{% extends "basis.html" %}{% import "makros.html" as m with context %}
+{% block titel %}Import und Export{% endblock %}
+{% block inhalt %}
+<h1>Import und Export</h1>
+<section class="karte">
+  <h2>Exportieren</h2>
+  <p>Speichert deine Empfänger mit Zugangsdaten, Boxen und Regeln in einer Datei. Der Verlauf ist nicht enthalten.</p>
+  <p>Die Datei wird mit deinem Passwort verschlüsselt. <b>Ohne genau dieses Passwort lässt sie sich nicht mehr öffnen</b>, auch wenn du es später änderst.</p>
+  <form method="post" action="{{ url_for('sicherung.exportieren') }}" class="schmales-formular">{{ m.csrf(csrf_token()) }}
+    <label>Dein Passwort zur Bestätigung<input type="password" name="passwort" autocomplete="current-password" required></label>
+    <button type="submit">Exportieren</button>
+  </form>
+</section>
+<section class="karte">
+  <h2>Importieren</h2>
+  <p>Empfänger mit demselben Postfach werden überschrieben, neue kommen hinzu. Alle anderen bleiben unverändert.</p>
+  <form method="post" action="{{ url_for('sicherung.importieren') }}" enctype="multipart/form-data" class="schmales-formular">{{ m.csrf(csrf_token()) }}
+    <label>Exportdatei<input type="file" name="datei" accept=".json,application/json" required></label>
+    <label>Passwort der Datei<input type="password" name="passwort" autocomplete="off" required>
+      <small>Dein Passwort zum Zeitpunkt des Exports</small></label>
+    <button type="submit">Importieren</button>
+  </form>
+</section>
+{% endblock %}

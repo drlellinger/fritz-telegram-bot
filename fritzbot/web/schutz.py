@@ -6,6 +6,7 @@ import secrets
 
 from flask import Response, abort, g, redirect, request, session, url_for
 
+from ..speicher import Benutzer
 from .kontext import kontext
 
 OEFFENTLICH = ("static", "konto.gesund", "konto.symbol")
@@ -20,10 +21,16 @@ def _kennung(passwort_hash: str) -> str:
     return hashlib.sha256(passwort_hash.encode()).hexdigest()
 
 
-def anmelden(passwort_hash: str) -> None:
+def anmelden(benutzer_id: int, passwort_hash: str) -> None:
     session.clear()
     session.permanent = True
+    session["benutzer"] = benutzer_id
     session["anmeldung"] = _kennung(passwort_hash)
+
+
+def _angemeldeter() -> Benutzer | None:
+    b = kontext().speicher.benutzer(session.get("benutzer", 0))
+    return b if b and hmac.compare_digest(session.get("anmeldung", ""), _kennung(b.passwort)) else None
 
 
 def csrf_token() -> str:
@@ -44,12 +51,10 @@ def pruefe_zugriff() -> Response | None:
         return None
     if request.method == "POST":
         _pruefe_csrf()
-    passwort_hash = kontext().speicher.einstellung("passwort")
-    if not passwort_hash:
-        g.angemeldet = False
+    g.benutzer = _angemeldeter()
+    if not g.benutzer and not kontext().speicher.alle_benutzer():
         return None if request.endpoint == "konto.einrichten" else redirect(url_for("konto.einrichten"))
-    g.angemeldet = hmac.compare_digest(session.get("anmeldung", ""), _kennung(passwort_hash))
-    if g.angemeldet or request.endpoint == "konto.login":
+    if g.benutzer or request.endpoint == "konto.login":
         return None
     if request.path.startswith("/pruefen/"):
         abort(401, "Bitte neu anmelden.")

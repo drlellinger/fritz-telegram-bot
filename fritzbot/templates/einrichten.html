@@ -3,7 +3,7 @@
 {% block inhalt %}
 <div class="karte eng">
   <h1>Willkommen</h1>
-  <p>Lege ein Passwort fest, mit dem du dieses Webinterface schützt.</p>
-  <form method="post">{{ m.csrf(csrf_token()) }}{{ m.passwortfelder(min_passwort) }}<button type="submit">Passwort festlegen</button></form>
+  <p>Lege dein Konto an. Du bist damit Administrator und kannst später weitere Benutzer hinzufügen.</p>
+  <form method="post">{{ m.csrf(csrf_token()) }}{{ m.namensfeld(request.form.name, 'username') }}{{ m.passwortfelder(min_passwort) }}<button type="submit">Konto anlegen</button></form>
 </div>
 {% endblock %}

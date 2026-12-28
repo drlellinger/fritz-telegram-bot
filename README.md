@@ -7,7 +7,8 @@ Leitet die Push-Mails von FRITZ!Boxen, nebenbei auch von Telekom Speedports, als
 - mehrere FRITZ!Boxen je Empfänger, mit eigenem Anzeigenamen
 - Regeln je Nachrichtentyp und Box: *an*, *stumm* oder *aus*, Mail in den Papierkorb oder im Posteingang lassen
 - Berichte wahlweise nur mit Gesamtzahlen oder mit vollständiger Anruf- und Geräteliste, das Ereignisprotokoll auf Wunsch als Textdatei
-- Einrichtung im Webinterface
+- Einrichtung im Webinterface, auf Wunsch mit mehreren Benutzern
+- Export und Import der Einstellungen
 
 Der Bot braucht keinen Zugriff auf die FRITZ!Box, sondern nur ausgehende Verbindungen zum Postfach (IMAP) und zu Telegram.
 
@@ -20,7 +21,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-Danach <http://localhost:8080> öffnen und ein Passwort festlegen. Soll das Webinterface im ganzen Heimnetz erreichbar sein, in der `.env` `WEB_BIND=0.0.0.0` setzen und den Befehl erneut ausführen. Lege das Passwort gleich nach dem ersten Start fest: Bis dahin kann das jeder tun, der die Seite erreicht.
+Danach <http://localhost:8080> öffnen und ein Konto anlegen. Soll das Webinterface im ganzen Heimnetz erreichbar sein, in der `.env` `WEB_BIND=0.0.0.0` setzen und den Befehl erneut ausführen. Lege das Konto gleich nach dem ersten Start fest: Bis dahin kann das jeder tun, der die Seite erreicht.
 
 ## Einrichtung
 
@@ -31,6 +32,22 @@ Danach <http://localhost:8080> öffnen und ein Passwort festlegen. Soll das Webi
 Gemeldet werden Mails, die ab dann eintreffen. Jede Box erscheint nach ihrer ersten Mail und kann eigene Regeln bekommen.
 
 Ältere Mails holst du auf der Seite des Empfängers mit *Ganzen Posteingang verarbeiten* nach. Das meldet alle Fritzbox-Mails, die noch im Posteingang liegen, auch schon gemeldete.
+
+## Mehrere Benutzer
+
+Das zuerst angelegte Konto ist Administrator und legt im Menü unter *Benutzer* weitere an. Jeder Benutzer verwaltet seine eigenen Empfänger und sieht die der anderen nicht, auch Administratoren sehen nur ihre eigenen. Wird ein Benutzer gelöscht, verschwinden auch seine Empfänger.
+
+Gib Konten nur an Personen, denen du vertraust: Beim Testen eines Postfachs baut der Bot eine Verbindung zu dem Server auf, den der Benutzer einträgt, auch im Heimnetz. Wer den Rechner verwaltet, kommt technisch immer an alle Zugangsdaten.
+
+Setzt ein Administrator im Webinterface ein fremdes Passwort neu, löscht der Bot die gespeicherten Zugangsdaten und den Verlauf dieses Benutzers und pausiert seine Empfänger. So kann sich niemand auf diesem Weg fremde Zugangsdaten verschaffen.
+
+**Umstieg von der Version mit nur einem Passwort:** Der Benutzername lautet `admin`, das Passwort bleibt gleich. Alle vorhandenen Empfänger gehören diesem Konto.
+
+## Export und Import
+
+Im Menü unter *Import und Export* speichert jeder Benutzer seine Empfänger mit Zugangsdaten, Boxen und Regeln in einer Datei. Der Bot fragt dabei das Passwort ab und verschlüsselt die Datei damit. **Zum Import ist genau dieses Passwort nötig**, auch wenn es inzwischen geändert wurde. Benutzerkonten und Verlauf sind nicht enthalten.
+
+Beim Import werden Empfänger mit demselben Postfach überschrieben, neue kommen hinzu, alle anderen bleiben unverändert. Beim Umzug auf ein anderes Gerät den alten Bot vorher beenden, sonst melden beide.
 
 ## Welche Mails werden angefasst?
 
@@ -65,9 +82,17 @@ Mit `REVERSE_PROXY=ja` darf der Port nicht auch direkt erreichbar sein, sonst l�
 |---|---|
 | Protokoll ansehen | `docker compose logs -f` |
 | Aktualisieren | `git pull && docker compose up -d --build` |
-| Passwort vergessen | `docker compose exec fritzbot python -m fritzbot passwort-zuruecksetzen` |
+| Passwort vergessen | `docker compose exec fritzbot python -m fritzbot passwort-zuruecksetzen BENUTZER` |
 
-Einstellungen und Verlauf liegen im Docker-Volume `daten`. **Die Datenbank enthält Postfach-Passwörter und Bot-Tokens im Klartext**, weil der Bot sie zum Anmelden braucht. Schütze Backups entsprechend.
+## Sicherheit
+
+- **Anmeldepasswörter** speichert der Bot nur als Hash (scrypt). Nach fünf Fehlversuchen ist die Anmeldung für fünf Minuten gesperrt.
+- **Postfach-Passwörter und Bot-Tokens** liegen verschlüsselt in der Datenbank (Volume `daten`). Der Schlüssel liegt getrennt davon im Volume `schluessel`. Das Webinterface zeigt sie nie an.
+- **Verlauf:** Betreffzeilen mit Namen und Rufnummern stehen unverschlüsselt in der Datenbank und werden nach 90 Tagen gelöscht.
+
+Sichere beide Volumes, aber **an verschiedenen Orten**: Wer nur die Datenbank hat, kann die Zugangsdaten nicht lesen. Geht der Schlüssel verloren, startet der Bot nicht mehr. Dann `docker compose run --rm fritzbot python -m fritzbot zugangsdaten-verwerfen` ausführen und die Zugangsdaten neu eingeben.
+
+Der Bot muss sich ohne Zutun anmelden können und braucht dafür den Schlüssel. Gegen jemanden mit vollem Zugriff auf den laufenden Rechner oder dessen Speicherkarte hilft die Verschlüsselung deshalb nicht.
 
 ## Entwicklung
 

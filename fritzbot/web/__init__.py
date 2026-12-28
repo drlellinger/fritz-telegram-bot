@@ -1,6 +1,5 @@
 """Webinterface zum Einrichten von Empfängern, Boxen und Regeln."""
 
-import secrets
 from datetime import datetime, timedelta
 from http import HTTPStatus
 
@@ -12,7 +11,7 @@ from ..dienst import Dienst
 from ..postfach import pruefe
 from ..speicher import Speicher, Status
 from ..telegram import Telegram
-from . import empfaenger, konto, pruefung, schutz
+from . import benutzer, empfaenger, konto, pruefung, schutz, sicherung
 from .kontext import Kontext
 
 _STATUS = {
@@ -22,11 +21,17 @@ _STATUS = {
     Status.VERLOREN: "nicht gemeldet",
 }
 
+_FEHLERTEXTE = {
+    HTTPStatus.NOT_FOUND: "Diese Seite gibt es nicht.",
+    HTTPStatus.REQUEST_ENTITY_TOO_LARGE: "Die Datei ist zu groß.",
+}
+_FEHLERSEITEN = (HTTPStatus.BAD_REQUEST, HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN, *_FEHLERTEXTE)
+
 
 def _fehlerseite(e):
     if request.path.startswith("/pruefen/"):
         return jsonify(ok=False, text=e.description), e.code
-    text = "Diese Seite gibt es nicht." if e.code == HTTPStatus.NOT_FOUND else e.description
+    text = _FEHLERTEXTE.get(e.code, e.description)
     return render_template("fehler.html", text=text), e.code
 
 
@@ -39,7 +44,7 @@ def _vorlagenwerte() -> dict:
         "csrf_token": schutz.csrf_token,
         "titel_je_typ": TITEL,
         "status_text": _STATUS,
-        "angemeldet": g.get("angemeldet", False),
+        "benutzer": g.get("benutzer"),
     }
 
 
@@ -48,15 +53,14 @@ def erstelle_app(
 ) -> Flask:
     app = Flask(__name__, template_folder="../templates", static_folder="../static")
     app.extensions["fritzbot"] = Kontext(speicher, dienst, pruefe_postfach, telegram)
-    speicher.einstellung_anlegen("sitzungsschluessel", secrets.token_hex(32))
     app.config.update(
-        SECRET_KEY=speicher.einstellung("sitzungsschluessel"),
+        SECRET_KEY=speicher.schluessel.sitzung,
         SESSION_COOKIE_NAME="fritzbot",
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=hinter_proxy,
         PERMANENT_SESSION_LIFETIME=timedelta(days=14),
-        MAX_CONTENT_LENGTH=256 * 1024,
+        MAX_CONTENT_LENGTH=1024 * 1024,
     )
     if hinter_proxy:
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
@@ -65,8 +69,8 @@ def erstelle_app(
     app.after_request(schutz.setze_kopfzeilen)
     app.context_processor(_vorlagenwerte)
     app.add_template_filter(_zeit, "zeit")
-    for code in (HTTPStatus.BAD_REQUEST, HTTPStatus.UNAUTHORIZED, HTTPStatus.NOT_FOUND):
+    for code in _FEHLERSEITEN:
         app.register_error_handler(code, _fehlerseite)
-    for modul in (konto, empfaenger, pruefung):
+    for modul in (konto, benutzer, empfaenger, pruefung, sicherung):
         app.register_blueprint(modul.seiten)
     return app

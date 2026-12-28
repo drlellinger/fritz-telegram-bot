@@ -1,6 +1,6 @@
 """Übersicht sowie Regeln, Mails und Zugangsdaten der Empfänger."""
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from ..mail import Berichtsinhalt, Hersteller, Typ, typen
 from ..speicher import Meldung
@@ -29,7 +29,7 @@ def uebersicht():
             "mails": k.speicher.letzte_mails(e.id, 1),
             "wartend": k.speicher.anzahl_wartend(e.id),
         }
-        for e in k.speicher.empfaenger()
+        for e in k.eigene_empfaenger()
     ]
     return render_template("uebersicht.html", karten=karten)
 
@@ -48,7 +48,7 @@ def bearbeiten(empfaenger_id):
             if alt:
                 k.speicher.empfaenger_aendern(alt.id, **werte)
             else:
-                empfaenger_id = k.speicher.empfaenger_anlegen(**werte)
+                empfaenger_id = k.speicher.empfaenger_anlegen(g.benutzer.id, **werte)
             k.dienst.abgleichen()
             flash("Gespeichert.", "erfolg")
             return redirect(url_for("empfaenger.regeln", empfaenger_id=empfaenger_id))

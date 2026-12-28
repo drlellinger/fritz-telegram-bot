@@ -18,7 +18,19 @@
 body { margin: 0; background: var(--grund); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
 
 header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem max(1.25rem, calc((100% - 57.5rem) / 2)); background: var(--leiste); border-bottom: 3px solid var(--marke-rot); }
-header nav { display: flex; gap: 1.25rem; align-items: center; }
+.menue { position: relative; margin: 0; }
+.menue summary { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: 0; border-radius: 6px; list-style: none; }
+.menue summary::-webkit-details-marker { display: none; }
+.menue summary:hover, .menue[open] summary { background: light-dark(#00000014, #ffffff1f); }
+.burger, .burger::before, .burger::after { width: 1.4rem; height: 3px; border-radius: 2px; background: currentColor; }
+.burger { position: relative; }
+.burger::before, .burger::after { content: ""; position: absolute; left: 0; }
+.burger::before { top: -7px; }
+.burger::after { top: 7px; }
+.menue nav { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 10; min-width: 12rem; padding: .35rem; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 8px; box-shadow: 0 6px 20px #00000033; }
+.menue nav a, .menue nav button { display: block; width: 100%; padding: .6rem .8rem; font-weight: 400; text-align: left; text-decoration: none; color: inherit; background: none; border: 0; border-radius: 5px; }
+.menue nav a:hover, .menue nav button:hover { color: inherit; background: light-dark(#f0efe9, #2e2d2a); }
+.menue nav p { margin: 0 0 .35rem; padding: .4rem .8rem .5rem; font-size: .85rem; border-bottom: 1px solid var(--rand); overflow-wrap: anywhere; }
 .marke { display: flex; align-items: center; gap: .6rem; font-weight: 700; color: inherit; text-decoration: none; white-space: nowrap; }
 .marke img { border-radius: 7px; }
 main { max-width: 60rem; margin: 0 auto; padding: 1.75rem 1.25rem 4rem; }
@@ -36,6 +48,11 @@ small { font-size: .85rem; font-weight: 400; }
 
 .karte { background: var(--flaeche); border: 1px solid var(--rand); border-radius: 8px; padding: 1.25rem; margin-bottom: 1.25rem; }
 .eng { max-width: 26rem; margin: 2rem auto; }
+.konten { margin: 0; padding: 0; list-style: none; }
+.konten li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem 0; border-top: 1px solid var(--rand); }
+.konten li:first-child { padding-top: 0; border-top: 0; }
+.konten li:last-child { padding-bottom: 0; }
+.konten li > div { flex: 1 1 12rem; overflow-wrap: anywhere; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1.25rem; margin: 0; }
 dt { color: var(--leise); }
 dd { margin: 0; overflow-wrap: anywhere; }
@@ -44,6 +61,8 @@ label { display: block; font-weight: 600; margin-bottom: 1rem; }
 input, select { display: block; width: 100%; margin-top: .25rem; padding: .5rem .6rem; font: inherit; font-weight: 400; color: inherit; background: var(--feld); border: 1px solid var(--feldrand); border-radius: 6px; }
 input[type="checkbox"] { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--marke-rot); }
 .haken { display: flex; align-items: center; gap: .5rem; font-weight: 400; margin: 0; }
+.abstand { margin-bottom: 1rem; }
+.schmales-formular { max-width: 24rem; }
 .raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0 1rem; }
 details { margin-bottom: 1rem; }
 summary { cursor: pointer; font-weight: 600; margin-bottom: .75rem; }
@@ -54,7 +73,6 @@ button.zweit, .knopf.zweit { color: inherit; background: transparent; border-col
 button.zweit:hover, .knopf.zweit:hover { background: light-dark(#f0efe9, #2e2d2a); }
 button.rot { color: var(--rot); background: transparent; border-color: var(--rot); }
 button.rot:hover { color: #ffffff; background: var(--marke-rot); }
-button.link { padding: 0; color: inherit; background: none; border: 0; font-weight: 400; text-decoration: underline 2px var(--marke-rot); text-underline-offset: .2em; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 :focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
 
@@ -103,9 +121,6 @@ thead th { border-top: 0; font-size: .85rem; color: var(--leise); }
 .gefahr { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--rand); }
 
 @media (max-width: 40rem) {
-  header { gap: .5rem; }
-  header nav { gap: .8rem; font-size: .9rem; }
-  .marke { gap: .4rem; font-size: .95rem; }
   dl { grid-template-columns: 1fr; gap: 0; }
   dd { margin-bottom: .5rem; }
   .regeln, .regeln tbody { display: block; }

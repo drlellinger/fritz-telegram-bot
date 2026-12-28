@@ -20,6 +20,7 @@ from imapclient import IMAPClient
 
 from fritzbot.dienst import Dienst, Waechter, _verbindungspause
 from fritzbot.postfach import Postfach
+from fritzbot.schluessel import Schluessel
 from fritzbot.speicher import Meldung, Speicher, Status
 from fritzbot.telegram import Telegram
 
@@ -109,8 +110,9 @@ class Ablauf(unittest.TestCase):
         self.addCleanup(self.telegram.shutdown)
         ordner = tempfile.TemporaryDirectory()
         self.addCleanup(ordner.cleanup)
-        self.speicher = Speicher(Path(ordner.name) / "test.db")
+        self.speicher = Speicher(Path(ordner.name) / "test.db", Schluessel.laden(Path(ordner.name) / "schluessel"))
         self.eid = self.speicher.empfaenger_anlegen(
+            self.speicher.benutzer_anlegen("test", "x"),
             name="Test",
             imap_host="127.0.0.1",
             imap_benutzer="u",

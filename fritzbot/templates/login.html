@@ -4,7 +4,8 @@
 <div class="karte eng">
   <h1>Anmelden</h1>
   <form method="post">{{ m.csrf(csrf_token()) }}
-    <label>Passwort<input type="password" name="passwort" autocomplete="current-password" required autofocus></label>
+    {{ m.namensfeld(request.form.name, 'username') }}
+    <label>Passwort<input type="password" name="passwort" autocomplete="current-password" required></label>
     <button type="submit">Anmelden</button>
   </form>
 </div>

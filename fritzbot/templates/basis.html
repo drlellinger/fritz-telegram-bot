@@ -13,11 +13,17 @@
 <body>
 <header>
   <a class="marke" href="{{ url_for('empfaenger.uebersicht') }}"><img src="{{ url_for('static', filename='apple-touch-icon.png') }}" alt="" width="32" height="32">Fritz-Telegram-Bot</a>
-  {% if angemeldet %}
-  <nav>
-    <a href="{{ url_for('konto.passwort') }}">Passwort</a>
-    <form method="post" action="{{ url_for('konto.logout') }}">{{ m.csrf(csrf_token()) }}<button type="submit" class="link">Abmelden</button></form>
-  </nav>
+  {% if benutzer %}
+  <details class="menue">
+    <summary aria-label="Menü"><span class="burger"></span></summary>
+    <nav aria-label="Konto">
+      <p class="leise">Angemeldet als {{ benutzer.name }}</p>
+      {% if benutzer.admin %}<a href="{{ url_for('benutzer.liste') }}">Benutzer</a>{% endif %}
+      <a href="{{ url_for('sicherung.seite') }}">Import und Export</a>
+      <a href="{{ url_for('konto.passwort') }}">Passwort ändern</a>
+      <form method="post" action="{{ url_for('konto.logout') }}">{{ m.csrf(csrf_token()) }}<button type="submit">Abmelden</button></form>
+    </nav>
+  </details>
   {% endif %}
 </header>
 <main>

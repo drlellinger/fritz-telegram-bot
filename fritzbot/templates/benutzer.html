@@ -1,0 +1,33 @@
+{% extends "basis.html" %}{% import "makros.html" as m with context %}
+{% block titel %}Benutzer{% endblock %}
+{% block inhalt %}
+<h1>Benutzer</h1>
+<p>Jeder Benutzer verwaltet seine eigenen Empfänger und sieht die der anderen nicht.</p>
+<section class="karte">
+  <ul class="konten">
+    {% for b, anzahl in konten %}
+    <li>
+      <div><b>{{ b.name }}</b>{% if b.id == benutzer.id %} (du){% endif %}<br>
+        <span class="leise">{{ 'Administrator, ' if b.admin }}{{ anzahl }} Empfänger</span></div>
+      {% if b.id != benutzer.id %}
+      <a class="knopf zweit" href="{{ url_for('benutzer.passwort', benutzer_id=b.id) }}">Neues Passwort</a>
+      <form method="post" action="{{ url_for('benutzer.loeschen', benutzer_id=b.id) }}" data-frage="„{{ b.name }}“ mit {{ anzahl }} Empfängern, allen Regeln und dem Verlauf löschen?">
+        {{ m.csrf(csrf_token()) }}<button type="submit" class="rot">Löschen</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+<section class="karte">
+  <h2>Benutzer hinzufügen</h2>
+  <form method="post">{{ m.csrf(csrf_token()) }}
+    <div class="raster">
+      {{ m.namensfeld(request.form.name, 'off') }}
+      {{ m.passwortfelder(min_passwort) }}
+    </div>
+    <label class="haken abstand"><input type="checkbox" name="admin" {% if request.form.admin %}checked{% endif %}> Administrator: darf Benutzer verwalten</label>
+    <button type="submit">Hinzufügen</button>
+  </form>
+</section>
+{% endblock %}

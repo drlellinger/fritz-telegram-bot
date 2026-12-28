@@ -4,11 +4,12 @@ import os
 import sqlite3
 import time
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
 from .mail import Berichtsinhalt, RouterMail
+from .schluessel import Schluessel, SchluesselFehler
 
 
 class Meldung(StrEnum):
@@ -25,6 +26,14 @@ class Status(StrEnum):
 
 
 @dataclass(frozen=True)
+class Benutzer:
+    id: int
+    name: str
+    passwort: str = field(repr=False)  # Hash
+    admin: bool
+
+
+@dataclass(frozen=True)
 class Empfaenger:
     id: int
     name: str
@@ -33,10 +42,10 @@ class Empfaenger:
     imap_port: int
     imap_starttls: bool
     imap_benutzer: str
-    imap_passwort: str
+    imap_passwort: str = field(repr=False)
     papierkorb_ordner: str  # leer = automatisch suchen
     erlaubte_absender: str  # durch Komma getrennt, leer = alle
-    telegram_token: str
+    telegram_token: str = field(repr=False)
     telegram_chat_id: str
 
     def absender_erlaubt(self, adresse: str) -> bool:
@@ -66,8 +75,15 @@ CREATE TABLE IF NOT EXISTS einstellung (
     name TEXT PRIMARY KEY,
     wert TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS benutzer (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    passwort TEXT NOT NULL,
+    admin INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS empfaenger (
     id INTEGER PRIMARY KEY,
+    benutzer_id INTEGER REFERENCES benutzer(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     aktiv INTEGER NOT NULL DEFAULT 1,
     imap_host TEXT NOT NULL,
@@ -135,21 +151,26 @@ _FELDER = (
     "telegram_token",
     "telegram_chat_id",
 )
+# Liegen in der Datenbank nur verschlüsselt.
+_GEHEIM = ("imap_passwort", "telegram_token")
 _NEUE_SPALTEN = (
+    ("empfaenger", "benutzer_id", "INTEGER REFERENCES benutzer(id) ON DELETE CASCADE"),
     ("regel", "bericht", "TEXT"),
     ("regel", "protokoll", "INTEGER"),
     ("box", "hersteller", "TEXT NOT NULL DEFAULT 'fritzbox'"),
 )
+_BOXFELDER = ("absender", "name", "anzeigename", "modell", "hersteller")
 _REGELFELDER = ("meldung", "papierkorb", "bericht", "protokoll")
 
 
 class Speicher:
     """Jeder Zugriff öffnet eine eigene Verbindung und ist damit threadsicher."""
 
-    def __init__(self, pfad: Path | str):
+    def __init__(self, pfad: Path | str, schluessel: Schluessel):
         self.pfad = Path(pfad)
+        self.schluessel = schluessel
         self.pfad.parent.mkdir(parents=True, exist_ok=True)
-        # Die Datei enthält Passwörter und Tokens.
+        # Der Verlauf enthält Namen und Rufnummern.
         os.close(os.open(self.pfad, os.O_CREAT | os.O_RDWR, 0o600))
         os.chmod(self.pfad, 0o600)
         with self._db() as db:
@@ -159,6 +180,52 @@ class Speicher:
             for tabelle, spalte, art in _NEUE_SPALTEN:
                 if spalte not in {z["name"] for z in db.execute(f"PRAGMA table_info({tabelle})")}:
                     db.execute(f"ALTER TABLE {tabelle} ADD COLUMN {spalte} {art}")
+            self._einzelkonto_uebernehmen(db)
+        self._klartext_verschluesseln()
+
+    def _klartext_verschluesseln(self) -> None:
+        """Einmalig für Datenbanken aus der Zeit, als die Zugangsdaten im Klartext gespeichert wurden."""
+        with self._db() as db:
+            if db.execute("PRAGMA user_version").fetchone()[0] >= 1:
+                return
+            db.execute("BEGIN IMMEDIATE")
+            for z in db.execute("SELECT id, imap_passwort, telegram_token FROM empfaenger").fetchall():
+                db.execute(
+                    "UPDATE empfaenger SET imap_passwort = ?, telegram_token = ? WHERE id = ?",
+                    (*(self.schluessel.verschluesseln(z[f]) for f in _GEHEIM), z["id"]),
+                )
+            db.execute("DELETE FROM einstellung WHERE name = 'sitzungsschluessel'")
+            db.execute("PRAGMA user_version = 1")
+        # Gelöschte Werte stehen sonst weiter in freien Bereichen der Datei und im WAL.
+        with self._db() as db:
+            db.execute("VACUUM")
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
+    def schluessel_passt(self) -> bool:
+        try:
+            self.empfaenger()
+        except SchluesselFehler:
+            return False
+        return True
+
+    def zugangsdaten_verwerfen(self, benutzer_id: int | None = None) -> None:
+        """Pausiert die Empfänger und löscht ihre Geheimnisse, ohne benutzer_id bei allen Benutzern."""
+        leer = self.schluessel.verschluesseln("")
+        with self._db() as db:
+            db.execute(
+                """UPDATE empfaenger SET aktiv = 0, imap_passwort = :leer, telegram_token = :leer
+                   WHERE :benutzer IS NULL OR benutzer_id = :benutzer""",
+                {"leer": leer, "benutzer": benutzer_id},
+            )
+
+    @staticmethod
+    def _einzelkonto_uebernehmen(db) -> None:
+        """Früher gab es nur ein Passwort. Daraus wird der Administrator, dem alles Bisherige gehört."""
+        z = db.execute("SELECT wert FROM einstellung WHERE name = 'passwort'").fetchone()
+        if z:
+            konto = db.execute("INSERT INTO benutzer (name, passwort, admin) VALUES ('admin', ?, 1)", (z["wert"],))
+            db.execute("UPDATE empfaenger SET benutzer_id = ? WHERE benutzer_id IS NULL", (konto.lastrowid,))
+            db.execute("DELETE FROM einstellung WHERE name = 'passwort'")
 
     @contextmanager
     def _db(self):
@@ -171,74 +238,117 @@ class Speicher:
         finally:
             db.close()
 
-    # --- Allgemeine Einstellungen ------------------------------------------
+    # --- Benutzer ----------------------------------------------------------
 
-    def einstellung(self, name: str) -> str | None:
+    def alle_benutzer(self) -> list[Benutzer]:
         with self._db() as db:
-            z = db.execute("SELECT wert FROM einstellung WHERE name = ?", (name,)).fetchone()
-        return z["wert"] if z else None
+            zeilen = db.execute("SELECT * FROM benutzer ORDER BY name").fetchall()
+        return [Benutzer(z["id"], z["name"], z["passwort"], bool(z["admin"])) for z in zeilen]
 
-    def einstellung_setzen(self, name: str, wert: str) -> None:
+    def benutzer(self, benutzer_id: int) -> Benutzer | None:
+        return next((b for b in self.alle_benutzer() if b.id == benutzer_id), None)
+
+    def benutzer_mit_namen(self, name: str) -> Benutzer | None:
+        with self._db() as db:
+            z = db.execute("SELECT id FROM benutzer WHERE name = ?", (name,)).fetchone()
+        return self.benutzer(z["id"]) if z else None
+
+    def ersten_benutzer_anlegen(self, name: str, passwort_hash: str) -> int | None:
+        """Legt den Administrator an. Liefert None, wenn es schon Benutzer gibt."""
+        with self._db() as db:
+            neu = db.execute(
+                """INSERT INTO benutzer (name, passwort, admin)
+                   SELECT ?, ?, 1 WHERE NOT EXISTS (SELECT 1 FROM benutzer)""",
+                (name, passwort_hash),
+            )
+            if neu.rowcount != 1:
+                return None
+            db.execute("UPDATE empfaenger SET benutzer_id = ? WHERE benutzer_id IS NULL", (neu.lastrowid,))
+            return neu.lastrowid
+
+    def benutzer_anlegen(self, name: str, passwort_hash: str, admin: bool = False) -> int | None:
+        """Liefert None, wenn der Name vergeben ist."""
+        with self._db() as db:
+            neu = db.execute(
+                "INSERT OR IGNORE INTO benutzer (name, passwort, admin) VALUES (?, ?, ?)", (name, passwort_hash, admin)
+            )
+            return neu.lastrowid if neu.rowcount == 1 else None
+
+    def passwort_setzen(self, benutzer_id: int, passwort_hash: str) -> None:
+        with self._db() as db:
+            db.execute("UPDATE benutzer SET passwort = ? WHERE id = ?", (passwort_hash, benutzer_id))
+
+    def verlauf_loeschen(self, benutzer_id: int) -> None:
         with self._db() as db:
             db.execute(
-                "INSERT INTO einstellung VALUES (?, ?) ON CONFLICT DO UPDATE SET wert = excluded.wert", (name, wert)
+                """DELETE FROM mail WHERE status IN (?, ?)
+                   AND empfaenger_id IN (SELECT id FROM empfaenger WHERE benutzer_id = ?)""",
+                (Status.ERLEDIGT, Status.VERLOREN, benutzer_id),
             )
 
-    def einstellung_anlegen(self, name: str, wert: str) -> bool:
-        """Setzt den Wert nur, wenn es noch keinen gibt. Liefert, ob er gesetzt wurde."""
+    def benutzer_loeschen(self, benutzer_id: int) -> None:
+        """Löscht auch alle Empfänger des Benutzers."""
         with self._db() as db:
-            return db.execute("INSERT OR IGNORE INTO einstellung VALUES (?, ?)", (name, wert)).rowcount == 1
-
-    def einstellung_loeschen(self, name: str) -> None:
-        with self._db() as db:
-            db.execute("DELETE FROM einstellung WHERE name = ?", (name,))
+            db.execute("DELETE FROM benutzer WHERE id = ?", (benutzer_id,))
 
     # --- Empfänger ---------------------------------------------------------
 
-    def empfaenger(self, nur_aktive: bool = False) -> list[Empfaenger]:
+    def empfaenger(self, nur_aktive: bool = False, benutzer_id: int | None = None) -> list[Empfaenger]:
+        """Ohne benutzer_id die Empfänger aller Benutzer."""
         with self._db() as db:
-            zeilen = db.execute("SELECT * FROM empfaenger WHERE aktiv OR NOT ? ORDER BY name", (nur_aktive,)).fetchall()
-        wahrheitswerte = ("aktiv", "imap_starttls")
+            zeilen = db.execute(
+                """SELECT * FROM empfaenger WHERE (aktiv OR NOT :nur_aktive)
+                   AND (:benutzer IS NULL OR benutzer_id = :benutzer) ORDER BY name""",
+                {"nur_aktive": nur_aktive, "benutzer": benutzer_id},
+            ).fetchall()
+        umwandeln = {"aktiv": bool, "imap_starttls": bool} | dict.fromkeys(_GEHEIM, self.schluessel.entschluesseln)
         return [
-            Empfaenger(id=z["id"], **{f: bool(z[f]) if f in wahrheitswerte else z[f] for f in _FELDER}) for z in zeilen
+            Empfaenger(id=z["id"], **{f: umwandeln[f](z[f]) if f in umwandeln else z[f] for f in _FELDER})
+            for z in zeilen
         ]
 
-    def empfaenger_anlegen(self, **werte) -> int:
-        self._pruefe_felder(werte)
+    def empfaenger_anlegen(self, benutzer_id: int, **werte) -> int:
+        with self._db() as db:
+            return self._anlegen(db, benutzer_id, werte)
+
+    def _anlegen(self, db, benutzer_id: int, werte: dict) -> int:
+        werte = self._fuer_datenbank(werte)
         spalten = ", ".join(werte)
         platz = ", ".join("?" * len(werte))
-        with self._db() as db:
-            return db.execute(
-                f"INSERT INTO empfaenger ({spalten}) VALUES ({platz})",  # noqa: S608 - Spalten sind geprüft
-                tuple(werte.values()),
-            ).lastrowid
+        return db.execute(
+            f"INSERT INTO empfaenger (benutzer_id, {spalten}) VALUES (?, {platz})",  # noqa: S608 - Spalten sind geprüft
+            (benutzer_id, *werte.values()),
+        ).lastrowid
 
     def empfaenger_aendern(self, empfaenger_id: int, **werte) -> None:
-        self._pruefe_felder(werte)
         with self._db() as db:
-            alt = db.execute("SELECT * FROM empfaenger WHERE id = ?", (empfaenger_id,)).fetchone()
+            self._aendern(db, empfaenger_id, werte)
+
+    def _aendern(self, db, empfaenger_id: int, werte: dict) -> None:
+        werte = self._fuer_datenbank(werte)
+        alt = db.execute("SELECT * FROM empfaenger WHERE id = ?", (empfaenger_id,)).fetchone()
+        db.execute(
+            f"UPDATE empfaenger SET {', '.join(f'{k} = ?' for k in werte)} WHERE id = ?",  # noqa: S608 - Spalten sind geprüft
+            (*werte.values(), empfaenger_id),
+        )
+        # Vielleicht behebt die Änderung einen Fehler: Wartendes sofort neu versuchen.
+        db.execute("UPDATE mail SET naechster_versuch = 0 WHERE empfaenger_id = ?", (empfaenger_id,))
+        # Anderes Postfach: Der alte Lesestand hat dort keine Bedeutung.
+        if alt and any(k in werte and werte[k] != alt[k] for k in ("imap_host", "imap_benutzer")):
             db.execute(
-                f"UPDATE empfaenger SET {', '.join(f'{k} = ?' for k in werte)} WHERE id = ?",  # noqa: S608 - Spalten sind geprüft
-                (*werte.values(), empfaenger_id),
+                "UPDATE empfaenger SET uidvalidity = NULL, letzte_uid = NULL WHERE id = ?",
+                (empfaenger_id,),
             )
-            # Vielleicht behebt die Änderung einen Fehler: Wartendes sofort neu versuchen.
-            db.execute("UPDATE mail SET naechster_versuch = 0 WHERE empfaenger_id = ?", (empfaenger_id,))
-            # Anderes Postfach: Der alte Lesestand hat dort keine Bedeutung.
-            if alt and any(k in werte and werte[k] != alt[k] for k in ("imap_host", "imap_benutzer")):
-                db.execute(
-                    "UPDATE empfaenger SET uidvalidity = NULL, letzte_uid = NULL WHERE id = ?",
-                    (empfaenger_id,),
-                )
-                self._offene_verwerfen(db, empfaenger_id, "Postfach wurde gewechselt")
+            self._offene_verwerfen(db, empfaenger_id, "Postfach wurde gewechselt")
 
     def empfaenger_loeschen(self, empfaenger_id: int) -> None:
         with self._db() as db:
             db.execute("DELETE FROM empfaenger WHERE id = ?", (empfaenger_id,))
 
-    @staticmethod
-    def _pruefe_felder(werte: dict) -> None:
+    def _fuer_datenbank(self, werte: dict) -> dict:
         if unbekannt := set(werte) - set(_FELDER):
             raise ValueError(f"Unbekannte Felder: {', '.join(sorted(unbekannt))}")
+        return {f: self.schluessel.verschluesseln(w) if f in _GEHEIM else w for f, w in werte.items()}
 
     # --- Boxen und Regeln --------------------------------------------------
 
@@ -270,17 +380,20 @@ class Speicher:
         """Ersetzt die Regel. Fehlende Werte und None übernehmen die nächsthöhere Ebene."""
         if unbekannt := set(werte) - set(_REGELFELDER):
             raise ValueError(f"Unbekannte Felder: {', '.join(sorted(unbekannt))}")
-        schluessel = {"empfaenger_id": empfaenger_id, "box_id": box_id, "typ": typ}
         with self._db() as db:
             db.execute(
-                "DELETE FROM regel WHERE empfaenger_id = :empfaenger_id AND box_id = :box_id AND typ = :typ", schluessel
+                "DELETE FROM regel WHERE empfaenger_id = ? AND box_id = ? AND typ = ?", (empfaenger_id, box_id, typ)
             )
             if any(wert is not None for wert in werte.values()):
-                db.execute(
-                    """INSERT INTO regel (empfaenger_id, box_id, typ, meldung, papierkorb, bericht, protokoll)
-                       VALUES (:empfaenger_id, :box_id, :typ, :meldung, :papierkorb, :bericht, :protokoll)""",
-                    schluessel | dict.fromkeys(_REGELFELDER) | werte,
-                )
+                self._regel_einfuegen(db, empfaenger_id, box_id, {"typ": typ} | werte)
+
+    @staticmethod
+    def _regel_einfuegen(db, empfaenger_id: int, box_id: int, werte: dict) -> None:
+        db.execute(
+            """INSERT OR REPLACE INTO regel (empfaenger_id, box_id, typ, meldung, papierkorb, bericht, protokoll)
+               VALUES (:empfaenger_id, :box_id, :typ, :meldung, :papierkorb, :bericht, :protokoll)""",
+            {"empfaenger_id": empfaenger_id, "box_id": box_id} | dict.fromkeys(_REGELFELDER) | werte,
+        )
 
     def regeln(self, empfaenger_id: int, box_id: int = 0) -> dict[str, dict]:
         """Nur die auf dieser Ebene festgelegten Werte je Nachrichtentyp, sonst None."""
@@ -301,6 +414,62 @@ class Speicher:
         return Regel(
             Meldung(wert("meldung")), bool(wert("papierkorb")), Berichtsinhalt(wert("bericht")), bool(wert("protokoll"))
         )
+
+    # --- Export und Import --------------------------------------------------
+
+    def exportieren(self, benutzer_id: int) -> list[dict]:
+        """Alle Einstellungen des Benutzers samt Zugangsdaten, ohne Verlauf und interne Nummern."""
+
+        def regeln(empfaenger_id: int, box_id: int) -> list[dict]:
+            ja_nein = ("papierkorb", "protokoll")
+            return [
+                {k: bool(w) if k in ja_nein and w is not None else w for k, w in r.items()}
+                for r in self.regeln(empfaenger_id, box_id).values()
+            ]
+
+        return [
+            {f: getattr(e, f) for f in _FELDER}
+            | {
+                "regeln": regeln(e.id, 0),
+                "boxen": [{f: b[f] for f in _BOXFELDER} | {"regeln": regeln(e.id, b["id"])} for b in self.boxen(e.id)],
+            }
+            for e in self.empfaenger(benutzer_id=benutzer_id)
+        ]
+
+    def importieren(self, benutzer_id: int, liste: list[dict]) -> tuple[int, int]:
+        """Übernimmt geprüfte Exportdaten ganz oder gar nicht. Liefert (neu, aktualisiert)."""
+        frei = self.empfaenger(benutzer_id=benutzer_id)
+        ziele: dict[int, int] = {}
+        # Gleiches Postfach heißt gleicher Empfänger, sonst würde doppelt gemeldet. Bei mehreren zählt zuerst der Name.
+        for merkmale in (("imap_host", "imap_benutzer", "name"), ("imap_host", "imap_benutzer")):
+            for i, daten in enumerate(liste):
+                treffer = next((e for e in frei if all(getattr(e, m) == daten[m] for m in merkmale)), None)
+                if i not in ziele and treffer:
+                    ziele[i] = treffer.id
+                    frei.remove(treffer)
+        with self._db() as db:
+            for i, daten in enumerate(liste):
+                werte = {f: daten[f] for f in _FELDER}
+                if i in ziele:
+                    # Pausierte Empfänger dürfen ohne Geheimnisse in der Datei stehen, vorhandene dann behalten.
+                    self._aendern(db, ziele[i], {f: w for f, w in werte.items() if w or f not in _GEHEIM})
+                eid = ziele.get(i) or self._anlegen(db, benutzer_id, werte)
+                self._regeln_ersetzen(db, eid, 0, daten["regeln"])
+                for box in daten["boxen"]:
+                    box_id = db.execute(
+                        """INSERT INTO box (empfaenger_id, absender, name, anzeigename, modell, hersteller)
+                           VALUES (:eid, :absender, :name, :anzeigename, :modell, :hersteller)
+                           ON CONFLICT (empfaenger_id, absender) DO UPDATE SET anzeigename = excluded.anzeigename
+                           RETURNING id""",
+                        {"eid": eid} | {f: box[f] for f in _BOXFELDER},
+                    ).fetchone()["id"]
+                    self._regeln_ersetzen(db, eid, box_id, box["regeln"])
+        return len(liste) - len(ziele), len(ziele)
+
+    def _regeln_ersetzen(self, db, empfaenger_id: int, box_id: int, regeln: list[dict]) -> None:
+        db.execute("DELETE FROM regel WHERE empfaenger_id = ? AND box_id = ?", (empfaenger_id, box_id))
+        for regel in regeln:
+            self._regel_einfuegen(db, empfaenger_id, box_id, regel)
 
     # --- Bearbeitungsstand -------------------------------------------------
 

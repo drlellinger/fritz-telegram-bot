@@ -1,13 +1,16 @@
 import logging
 import os
+import secrets
 import signal
 import sys
 import threading
 import time
 
 from waitress import create_server
+from werkzeug.security import generate_password_hash
 
 from .dienst import Dienst
+from .schluessel import Schluessel, SchluesselFehler
 from .speicher import Speicher
 from .web import erstelle_app
 
@@ -19,18 +22,55 @@ def _an(name: str) -> bool:
     return os.environ.get(name, "").strip().lower() in ("1", "true", "ja", "yes", "on")
 
 
+def _passwort_zuruecksetzen(speicher: Speicher, name: str | None) -> None:
+    konten = speicher.alle_benutzer()
+    if not konten:
+        sys.exit("Es gibt noch keinen Benutzer. Bitte das Webinterface öffnen und einen anlegen.")
+    if name is None and len(konten) == 1:
+        name = konten[0].name
+    b = speicher.benutzer_mit_namen(name or "")
+    if not b:
+        sys.exit(f"Bitte einen Benutzer angeben: {', '.join(k.name for k in konten)}")
+    passwort = secrets.token_urlsafe(12)
+    speicher.passwort_setzen(b.id, generate_password_hash(passwort))
+    print(f"Neues Passwort für {b.name}: {passwort}\nBitte nach dem Anmelden ändern.")
+
+
+def _oeffne_speicher() -> Speicher:
+    try:
+        schluessel = Schluessel.laden(os.environ.get("SCHLUESSEL", "data/schluessel"))
+    except SchluesselFehler as e:
+        sys.exit(str(e))
+    return Speicher(os.environ.get("DATENBANK", "data/fritzbot.db"), schluessel)
+
+
+def _kommando(speicher: Speicher) -> None:
+    match sys.argv[1:]:
+        case ["passwort-zuruecksetzen", *name] if len(name) <= 1:
+            _passwort_zuruecksetzen(speicher, *name or [None])
+        case ["zugangsdaten-verwerfen"]:
+            speicher.zugangsdaten_verwerfen()
+            print(
+                "Alle Empfänger sind pausiert. Bitte die Zugangsdaten im Webinterface neu eingeben."
+            )
+        case _:
+            sys.exit("Aufruf: python -m fritzbot [passwort-zuruecksetzen [BENUTZER] | zugangsdaten-verwerfen]")
+
+
 def main() -> None:
     logging.basicConfig(
         level=os.environ.get("LOG_LEVEL", "INFO").upper(), format="%(asctime)s %(levelname)s %(message)s"
     )
-    speicher = Speicher(os.environ.get("DATENBANK", "data/fritzbot.db"))
+    speicher = _oeffne_speicher()
 
-    if sys.argv[1:] == ["passwort-zuruecksetzen"]:
-        speicher.einstellung_loeschen("passwort")
-        print("Passwort entfernt. Beim nächsten Aufruf des Webinterfaces ein neues festlegen.")
-        return
     if sys.argv[1:]:
-        sys.exit("Aufruf: python -m fritzbot [passwort-zuruecksetzen]")
+        _kommando(speicher)
+        return
+    if not speicher.schluessel_passt():
+        sys.exit(
+            "Der Schlüssel passt nicht zu den gespeicherten Zugangsdaten. Bitte die alte Schlüsseldatei zurückspielen "
+            "oder die Zugangsdaten mit „python -m fritzbot zugangsdaten-verwerfen“ löschen und neu eingeben."
+        )
 
     dienst = Dienst(speicher)
     ende = threading.Event()

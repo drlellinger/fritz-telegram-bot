@@ -19,7 +19,7 @@
         <option value="tls">SSL/TLS (üblich, Port 993)</option>
         <option value="starttls" {% if e and e.imap_starttls %}selected{% endif %}>STARTTLS (Port 143)</option></select></label>
       <label>Benutzername<input name="imap_benutzer" value="{{ e.imap_benutzer if e }}" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-      <label>Passwort<input name="imap_passwort" type="password" autocomplete="new-password" {% if alt %}placeholder="unverändert"{% else %}required{% endif %}>
+      <label>Passwort<input name="imap_passwort" type="password" autocomplete="new-password" {% if alt and alt.imap_passwort %}placeholder="unverändert"{% else %}required{% endif %}>
         <small>Manche Anbieter verlangen ein eigenes App-Passwort.</small></label>
     </div>
     <details {% if e and (e.papierkorb_ordner or e.erlaubte_absender) %}open{% endif %}>
@@ -34,7 +34,7 @@
 
   <section class="karte">
     <h2>Telegram</h2>
-    <label>Bot-Token<input name="telegram_token" type="password" autocomplete="new-password" {% if alt %}placeholder="unverändert"{% else %}required{% endif %}>
+    <label>Bot-Token<input name="telegram_token" type="password" autocomplete="new-password" {% if alt and alt.telegram_token %}placeholder="unverändert"{% else %}required{% endif %}>
       <small>Bekommst du in Telegram von @BotFather mit dem Befehl /newbot.</small></label>
     <label>Chat-ID<input name="telegram_chat_id" value="{{ e.telegram_chat_id if e }}" autocomplete="off" required>
       <small>Schreib deinem Bot zuerst eine Nachricht, dann findet „Chat suchen“ die ID. Für eine Gruppe den Bot dort hinzufügen.</small></label>

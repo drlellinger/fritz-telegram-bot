@@ -74,3 +74,15 @@ if (auswahl) {
   });
   aktualisieren();
 }
+
+const menue = document.querySelector(".menue");
+if (menue) {
+  document.addEventListener("click", (ereignis) => {
+    if (!menue.contains(ereignis.target)) menue.open = false;
+  });
+  document.addEventListener("keydown", (ereignis) => {
+    if (ereignis.key !== "Escape" || !menue.open) return;
+    menue.open = false;
+    menue.querySelector("summary").focus();
+  });
+}

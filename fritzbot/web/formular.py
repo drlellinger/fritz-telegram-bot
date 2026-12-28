@@ -68,5 +68,6 @@ def lies_empfaenger(alt: Empfaenger | None) -> tuple[Empfaenger, list[str]]:
     return e, fehler
 
 
-def fehlende_felder(e: Empfaenger) -> list[str]:
-    return [f"{titel} fehlt." for feld, titel in PFLICHT.items() if not getattr(e, feld)]
+def fehlende_felder(e: Empfaenger, geheimnisse: bool = True) -> list[str]:
+    freiwillig = () if geheimnisse else ("imap_passwort", "telegram_token")
+    return [f"{titel} fehlt." for feld, titel in PFLICHT.items() if feld not in freiwillig and not getattr(e, feld)]

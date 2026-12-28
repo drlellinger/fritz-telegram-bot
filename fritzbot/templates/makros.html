@@ -29,6 +29,10 @@
 </table></div>
 {% endmacro %}
 
+{% macro namensfeld(wert, autocomplete) %}
+<label>Benutzername<input name="name" value="{{ wert or '' }}" maxlength="40" autocomplete="{{ autocomplete }}" autocapitalize="off" spellcheck="false" required></label>
+{% endmacro %}
+
 {% macro passwortfelder(minimum) %}
 <label>Neues Passwort<input type="password" name="neu" minlength="{{ minimum }}" autocomplete="new-password" required>
   <small>Mindestens {{ minimum }} Zeichen</small></label>
