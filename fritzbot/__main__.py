@@ -50,9 +50,7 @@ def _kommando(speicher: Speicher) -> None:
             _passwort_zuruecksetzen(speicher, *name or [None])
         case ["zugangsdaten-verwerfen"]:
             speicher.zugangsdaten_verwerfen()
-            print(
-                "Alle Empfänger sind pausiert. Bitte die Zugangsdaten im Webinterface neu eingeben."
-            )
+            print("Alle Empfänger sind pausiert. Bitte die Zugangsdaten im Webinterface neu eingeben.")
         case _:
             sys.exit("Aufruf: python -m fritzbot [passwort-zuruecksetzen [BENUTZER] | zugangsdaten-verwerfen]")
 
