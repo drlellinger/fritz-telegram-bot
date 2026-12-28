@@ -64,7 +64,7 @@ Du brauchst nur Docker mit Compose:
 ```sh
 git clone https://github.com/drlellinger/fritz-telegram-bot.git
 cd fritz-telegram-bot
-cp .env.example .env#
+cp .env.example .env
 # .env bearbeiten
 docker compose up -d --build
 ```
