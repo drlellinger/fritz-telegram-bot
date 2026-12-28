@@ -52,8 +52,6 @@ Und das Beste: **Der Bot braucht keinen Zugang zu deiner FRITZ!Box.** Er liest n
 
 Du hast einen Speedport der Telekom? Auch dessen Mails [versteht der Bot](docs/bedienung.md#welche-mails-werden-angefasst).
 
-## Alles im Browser eingestellt
-
 <p align="center">
   <img src="docs/bilder/uebersicht.png" alt="Übersicht mit zwei Empfängern, beide verbunden" width="49%">
   <img src="docs/bilder/regeln.png" alt="Regeln je Nachrichtenart mit Auswahl für Telegram und Mail" width="49%">
@@ -75,12 +73,14 @@ Dann <http://localhost:8080> öffnen, Konto anlegen und den ersten Empfänger hi
 
 ## Dokumentation
 
-| | |
-|---|---|
-| [Installation und Betrieb](docs/installation.md) | Einrichten, Zugriff von außen, Aktualisieren, Umzug |
-| [Bedienung](docs/bedienung.md) | Regeln, Benutzer, Export und Import, erkannte Mails |
-| [Sicherheit](docs/sicherheit.md) | Was geschützt ist, Backups, Grenzen |
-| [Entwicklung](docs/entwicklung.md) | Tests, Code-Prüfungen, Images |
+- **[Installation und Betrieb](docs/installation.md):** Einrichten, Zugriff von außen, Aktualisieren, Umzug
+
+- **[Bedienung](docs/bedienung.md):** Regeln, Benutzer, Export und Import, erkannte Mails
+
+- **[Sicherheit](docs/sicherheit.md):** Was geschützt ist, Backups, Grenzen
+
+- **[Entwicklung](docs/entwicklung.md):** Tests, Code-Prüfungen, Images
+
 
 ## Marken und Rechte
 
