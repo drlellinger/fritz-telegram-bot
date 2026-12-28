@@ -3,7 +3,7 @@
 {% macro zustand(z) %}<span class="zustand {{ z[0] }}">{{ z[0] }}</span>{% endmacro %}
 
 {% macro empfaengerkopf(e, z, seite) %}
-<p class="pfad"><a href="{{ url_for('empfaenger.uebersicht') }}">Empfänger</a></p>
+<a class="knopf zweit zurueck" href="{{ url_for('empfaenger.uebersicht') }}"><span aria-hidden="true">←</span> Zurück</a>
 <div class="titel"><h1>{{ e.name }}</h1>{{ zustand(z) }}</div>
 {% if z[1] %}<p class="hinweis fehler">{{ z[1] }}</p>{% endif %}
 <nav class="reiter" aria-label="Bereiche">

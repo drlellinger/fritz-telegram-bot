@@ -41,7 +41,7 @@ a { color: inherit; text-decoration-color: var(--marke-rot); text-decoration-thi
 a:hover { color: var(--rot); }
 .leise, small { color: var(--leise); }
 small { font-size: .85rem; font-weight: 400; }
-.pfad { margin: 0 0 .25rem; font-size: .9rem; }
+.zurueck { margin-bottom: 1rem; }
 .kopf, .titel { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-bottom: 1rem; }
 .kopf { justify-content: space-between; }
 .kopf > *, .titel > * { margin: 0; }
