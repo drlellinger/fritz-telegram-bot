@@ -5,6 +5,7 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from fritzbot.mail import Berichtsinhalt, Hersteller, RouterMail, Typ
 from fritzbot.schluessel import Schluessel, SchluesselFehler, mit_passwort_entschluesseln, mit_passwort_verschluesseln
@@ -211,6 +212,19 @@ class Web(unittest.TestCase):
         self.assertEqual(self.sende("/pruefen/chats", **FORMULAR).json["chats"][0]["id"], "42")
         falsch = self.sende("/pruefen/chats", **{**FORMULAR, "telegram_token": "x"}).json
         self.assertEqual(falsch["text"], "Das Bot-Token ist ungültig")
+
+    def test_pruefung_verraet_keine_einzelheiten(self):
+        self.einrichten()
+        for fehler in (TelegramFehler("INTERN", code=400), TelegramFehler("INTERN", code=500), ValueError("INTERN")):
+            with (
+                self.subTest(fehler=fehler),
+                mock.patch.object(FalschesTelegram, "sende_text", side_effect=fehler),
+                self.assertLogs("fritzbot.postfach", "WARNING") as protokoll,
+            ):
+                antwort = self.sende("/pruefen/telegram", **FORMULAR).json
+                self.assertFalse(antwort["ok"])
+                self.assertNotIn("INTERN", antwort["text"])
+                self.assertIn("INTERN", protokoll.output[0])
 
     def test_berichtsumfang(self):
         eid = self.anlegen()

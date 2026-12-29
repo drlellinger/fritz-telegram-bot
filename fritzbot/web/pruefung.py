@@ -1,13 +1,12 @@
 """Verbindungstests, die app.js aus dem Formular heraus aufruft."""
 
 from functools import wraps
-from http import HTTPStatus
 
 from flask import Blueprint, jsonify, request
 
 from ..postfach import fehlertext
 from ..speicher import Empfaenger
-from ..telegram import Telegram, TelegramFehler
+from ..telegram import Telegram
 from .formular import lies_empfaenger
 from .kontext import kontext
 
@@ -15,13 +14,11 @@ seiten = Blueprint("pruefung", __name__, url_prefix="/pruefen")
 
 
 class EingabeFehler(Exception):
-    """Es fehlt noch eine Angabe im Formular."""
+    """Es fehlt noch eine Angabe im Formular. Der Text ist für die Oberfläche bestimmt."""
 
-
-def _telegramfehler(e: TelegramFehler) -> str:
-    if e.code in (HTTPStatus.UNAUTHORIZED, HTTPStatus.NOT_FOUND):
-        return "Das Bot-Token ist ungültig"
-    return str(e)
+    def __init__(self, text: str):
+        super().__init__(text)
+        self.text = text
 
 
 def _als_json(funktion):
@@ -33,10 +30,8 @@ def _als_json(funktion):
         e, fehler = lies_empfaenger(kontext().empfaenger(empfaenger_id) if empfaenger_id else None)
         try:
             return jsonify(ok=True, **funktion(e, fehler))
-        except TelegramFehler as f:
-            text = _telegramfehler(f)
         except EingabeFehler as f:
-            text = str(f)
+            text = f.text
         except Exception as f:  # noqa: BLE001 - jeder Fehler soll lesbar im Formular erscheinen
             text = fehlertext(f)
         return jsonify(ok=False, text=text)

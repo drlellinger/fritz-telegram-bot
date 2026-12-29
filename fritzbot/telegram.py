@@ -14,11 +14,28 @@ log = logging.getLogger(__name__)
 MAX_BILDUNTERSCHRIFT = 1024
 
 
+# Meldungen für die Oberfläche. Die Antwort von Telegram selbst steht nur im Protokoll.
+_FEHLERTEXTE = {
+    None: "Telegram ist nicht erreichbar",
+    HTTPStatus.BAD_REQUEST: "Telegram hat die Anfrage abgelehnt, bitte die Chat-ID prüfen",
+    HTTPStatus.UNAUTHORIZED: "Das Bot-Token ist ungültig",
+    HTTPStatus.FORBIDDEN: "Der Bot darf in diesen Chat nicht schreiben, bitte den Chat mit dem Bot starten",
+    HTTPStatus.NOT_FOUND: "Das Bot-Token ist ungültig",
+    HTTPStatus.CONFLICT: "Der Bot wird schon von einem anderen Programm abgefragt",
+    HTTPStatus.TOO_MANY_REQUESTS: "Zu viele Anfragen an Telegram, bitte später erneut versuchen",
+}
+
+
 class TelegramFehler(Exception):
     def __init__(self, text: str, code: int | None = None, warten: float | None = None):
         super().__init__(text)
         self.code = code
         self.warten = warten
+
+    @property
+    def text(self) -> str:
+        """Meldung für die Oberfläche, ohne Einzelheiten der Antwort."""
+        return _FEHLERTEXTE.get(self.code, "Telegram meldet einen Fehler, Einzelheiten stehen im Protokoll")
 
 
 def zu_sprachnachricht(wav: bytes) -> bytes | None:

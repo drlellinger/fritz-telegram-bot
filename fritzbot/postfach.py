@@ -1,6 +1,7 @@
 """IMAP-Zugriff auf das Postfach eines Empfängers."""
 
 import errno
+import logging
 import socket
 import ssl
 import time
@@ -13,6 +14,9 @@ from imapclient.imapclient import TRASH
 
 from .mail import Hersteller, hersteller_aus_kopf
 from .speicher import Empfaenger
+from .telegram import TelegramFehler
+
+log = logging.getLogger(__name__)
 
 # Ergänzt die englischen Namen, die IMAPClient selbst kennt.
 _PAPIERKORB_NAMEN = ("papierkorb", "gelöschte elemente", "gelöschte objekte", "gelöscht", "trash")
@@ -20,7 +24,11 @@ _BLOCK = 200
 
 
 class PostfachFehler(Exception):
-    pass
+    """Der Text ist für die Oberfläche bestimmt."""
+
+    def __init__(self, text: str):
+        super().__init__(text)
+        self.text = text
 
 
 @dataclass(frozen=True)
@@ -162,17 +170,21 @@ _FEHLERTEXTE = (
     ((ssl.SSLEOFError, ConnectionResetError), "Der Server hat die Verbindung beendet"),
     (TimeoutError, "Zeitüberschreitung, bitte Server und Port prüfen"),
     (ConnectionRefusedError, "Verbindung abgelehnt, bitte Server und Port prüfen"),
+    (ssl.SSLCertVerificationError, "Das Zertifikat des Servers ist ungültig, bitte den Servernamen prüfen"),
+    (ssl.SSLError, "Verschlüsselung fehlgeschlagen, bitte Port und STARTTLS prüfen"),
 )
 
 
 def fehlertext(e: Exception) -> str:
-    """Verständliche Meldung für die häufigsten Verbindungsfehler."""
+    """Verständliche Meldung für die Oberfläche. Technische Einzelheiten landen nur im Protokoll."""
     if isinstance(e, PostfachFehler):
-        return str(e)
+        return e.text
+    log.warning("Fehlerursache: %r", e)
+    if isinstance(e, TelegramFehler):
+        return e.text
     if isinstance(e, OSError) and e.errno in (errno.ENETUNREACH, errno.EHOSTUNREACH):
         return "Keine Netzwerkverbindung zum Server"
-    if text := next((text for art, text in _FEHLERTEXTE if isinstance(e, art)), None):
-        return text
-    if isinstance(e, ssl.SSLError):
-        return f"Verschlüsselung fehlgeschlagen ({e.reason or type(e).__name__})"
-    return f"{type(e).__name__}: {e}"
+    return next(
+        (text for art, text in _FEHLERTEXTE if isinstance(e, art)),
+        "Unerwarteter Fehler, Einzelheiten stehen im Protokoll",
+    )
