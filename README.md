@@ -69,7 +69,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-Dann <http://localhost:8080> öffnen, Konto anlegen und den ersten Empfänger hinzufügen. Die [Installationsanleitung](docs/installation.md) führt dich durch jeden Schritt.
+Dann http://IP-DES-HOSTS:8080 öffnen, Konto anlegen und den ersten Empfänger hinzufügen. Die [Installationsanleitung](docs/installation.md) führt dich durch jeden Schritt.
 
 ## Dokumentation
 
